@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="480" viewBox="0 0 900 480" role="img" aria-labelledby="chart-title chart-desc">
+<title id="chart-title">End-to-end P95 latency at 40 events per second, before and after the dispatch-loop change</title>
+<desc id="chart-desc">Three alternating runs per version. Before: 44.079, 41.539 and 46.039 seconds, median 44.08 seconds. After: 1.306, 1.309 and 1.311 seconds, median 1.31 seconds.</desc>
+<style>
+  :root {
+    --bg: #ffffff;
+    --fg: #1f2328;
+    --muted: #59636e;
+    --grid: #d8dee4;
+    --axis: #8c959f;
+    --series-before: #cf222e;
+    --series-after: #1a7f37;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0d1117;
+      --fg: #e6edf3;
+      --muted: #9198a1;
+      --grid: #30363d;
+      --axis: #6e7681;
+      --series-before: #ff7b72;
+      --series-after: #3fb950;
+    }
+  }
+  .bg { fill: var(--bg); }
+  .title { fill: var(--fg); font: 600 19px -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  .subtitle { fill: var(--muted); font: 400 13px -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  .axis-label { fill: var(--muted); font: 500 12px -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  .tick { fill: var(--muted); font: 400 11px -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  .series-label { fill: var(--fg); font: 600 13px -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  .series-note { fill: var(--muted); font: 400 11px -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  .series-median { fill: var(--fg); font: 600 12px -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  .value { fill: var(--fg); font: 400 12px -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  .footer { fill: var(--muted); font: 400 11px -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  .grid { stroke: var(--grid); stroke-width: 1; }
+  .axis { stroke: var(--axis); stroke-width: 1; }
+  .median-line { stroke: var(--axis); stroke-width: 1.5; stroke-dasharray: 4 3; }
+  .dot-before { fill: var(--series-before); }
+  .dot-after { fill: var(--series-after); }
+  .ring-before { stroke: var(--series-before); fill: none; stroke-width: 1.6; }
+  .ring-after { stroke: var(--series-after); fill: none; stroke-width: 1.6; }
+</style>
+<rect class="bg" x="0" y="0" width="900" height="480"/>
+<text class="title" x="186" y="34">End-to-end P95 latency at 40 events/s</text>
+<text class="subtitle" x="186" y="56">40 events/s · one healthy target · 3 alternating runs per version</text>
+<text class="subtitle" x="186" y="74">Measured from the event's received_at to the successful delivery's completed_at.</text>
+<line class="grid" x1="186" y1="96" x2="186" y2="364"/>
+<text class="tick" x="186" y="384" text-anchor="middle">1</text>
+<line class="grid" x1="300.10402632157866" y1="96" x2="300.10402632157866" y2="364"/>
+<text class="tick" x="300.10402632157866" y="384" text-anchor="middle">2</text>
+<line class="grid" x1="450.9413444558407" y1="96" x2="450.9413444558407" y2="364"/>
+<text class="tick" x="450.9413444558407" y="384" text-anchor="middle">5</text>
+<line class="grid" x1="565.0453707774193" y1="96" x2="565.0453707774193" y2="364"/>
+<text class="tick" x="565.0453707774193" y="384" text-anchor="middle">10</text>
+<line class="grid" x1="679.1493970989981" y1="96" x2="679.1493970989981" y2="364"/>
+<text class="tick" x="679.1493970989981" y="384" text-anchor="middle">20</text>
+<line class="grid" x1="829.9867152332599" y1="96" x2="829.9867152332599" y2="364"/>
+<text class="tick" x="829.9867152332599" y="384" text-anchor="middle">50</text>
+<line class="axis" x1="186" y1="364" x2="860" y2="364"/>
+<text class="axis-label" x="523" y="406" text-anchor="middle">P95 seconds (logarithmic scale)</text>
+<text class="series-label" x="166" y="120" text-anchor="end">F8 · before</text>
+<text class="series-note" x="166" y="136" text-anchor="end">one round per wake-up</text>
+<text class="series-median" x="166" y="152" text-anchor="end">median 44.08 s</text>
+<line class="median-line" x1="809.2384269988833" y1="128" x2="809.2384269988833" y2="228"/>
+<circle class="dot-before" cx="809.2384269988833" cy="144" r="4.5"/>
+<text class="value" x="795.2384269988833" y="148" text-anchor="end">run 1 · 44.08 s</text>
+<circle class="ring-before" cx="799.4682687161171" cy="178" r="7"/>
+<text class="value" x="785.4682687161171" y="182" text-anchor="end">run 2 · 41.54 s</text>
+<circle class="dot-before" cx="816.4001665442682" cy="212" r="4.5"/>
+<text class="value" x="802.4001665442682" y="216" text-anchor="end">run 3 · 46.04 s</text>
+<text class="series-label" x="166" y="264" text-anchor="end">F9 · after</text>
+<text class="series-note" x="166" y="280" text-anchor="end">claims again after a dispatch</text>
+<text class="series-median" x="166" y="296" text-anchor="end">median 1.31 s</text>
+<line class="median-line" x1="230.32543168541162" y1="272" x2="230.32543168541162" y2="372"/>
+<circle class="dot-after" cx="229.9477244919761" cy="288" r="4.5"/>
+<text class="value" x="243.9477244919761" y="292" text-anchor="start">run 1 · 1.31 s</text>
+<circle class="ring-after" cx="230.32543168541162" cy="322" r="7"/>
+<text class="value" x="244.32543168541162" y="326" text-anchor="start">run 2 · 1.31 s</text>
+<circle class="dot-after" cx="230.57675587609052" cy="356" r="4.5"/>
+<text class="value" x="244.57675587609052" y="360" text-anchor="start">run 3 · 1.31 s</text>
+<text class="footer" x="186" y="438">Drain after the load stopped: 25–28 s before, 1 s after. All six runs reconciled exactly: 3,600 deliveries, 3,600 distinct ids received.</text>
+<text class="footer" x="186" y="456">Final candidate F10, 40 events/s over 30 minutes: 72,000 successful deliveries, 0 failures, P99 1.318 s, drained 1 s after the load stopped.</text>
+</svg>
