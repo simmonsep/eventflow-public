@@ -1,0 +1,4 @@
+.git/
+*.log
+target/
+workbench/node_modules/

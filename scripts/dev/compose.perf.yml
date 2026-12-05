@@ -1,0 +1,54 @@
+# The isolation overlay for a performance run.
+#
+# Same idea as `compose.it.yml`, different purpose: a benchmark needs its own app, its own data
+# services and a port nothing else is using, because it recreates the app between runs and it
+# changes the app's scheduling parameters. Doing that to the resident stack would take the
+# development instance down for the length of a benchmark and, worse, make the numbers depend on
+# whatever else happened to be running.
+#
+#   docker compose -p eventflow-perf --env-file ./.env \
+#     -f compose.yaml -f scripts/dev/compose.perf.yml up -d --wait --pull never postgres kafka redis app
+#
+# The base file hard-codes `eventflow-dev-*` container and volume names, so `-p` alone is not
+# isolation; `!reset` is what makes this project's names its own.
+
+services:
+  postgres:
+    container_name: !reset null
+  redis:
+    container_name: !reset null
+  kafka:
+    container_name: !reset null
+  app:
+    container_name: !reset null
+    # The base file publishes 3180 for the resident instance. A benchmark gets its own port, and the
+    # port is what the driver is pointed at, so a mistake here is visible rather than plausible.
+    ports: !override ["127.0.0.1:${PERF_PORT:-3191}:8080"]
+    environment:
+      # Internal-only plus an exact allowlist: the app under test may reach this run's receivers and
+      # nothing else, so a target that has drifted cannot quietly become internet traffic.
+      EVENTFLOW_OUTBOUND_INTERNAL_ONLY: "true"
+      EVENTFLOW_OUTBOUND_ALLOW_HTTP: "true"
+      EVENTFLOW_OUTBOUND_HOST_ALLOWLIST: "${PERF_ALLOWLIST:-perf-healthy,perf-slow}"
+      # The scheduling parameters are the experiment. They come from the environment so a run can
+      # change one of them and record which, instead of editing compose.yaml between rounds.
+      EVENTFLOW_OUTBOX_POLL_INTERVAL: "${PERF_OUTBOX_INTERVAL_MS:-300}"
+      EVENTFLOW_OUTBOX_BATCH_SIZE: "${PERF_OUTBOX_BATCH_SIZE:-50}"
+      EVENTFLOW_DELIVERY_POLL_INTERVAL: "${PERF_DELIVERY_INTERVAL_MS:-300}"
+      EVENTFLOW_DELIVERY_BATCH_SIZE: "${PERF_DELIVERY_BATCH_SIZE:-20}"
+      EVENTFLOW_MAX_PENDING_OUTBOX: "${PERF_MAX_PENDING_OUTBOX:-2000}"
+      # The relay is what empties that outbox. Holding it shut is how the backlog becomes real
+      # rather than hypothetical: without this the limit can only be reached by outrunning the
+      # publisher, which makes the boundary a race instead of a setting.
+      EVENTFLOW_RELAY_ENABLED: "${PERF_RELAY_ENABLED:-true}"
+      # The admin account needs a workspace to log in against, and a benchmark is not the place to
+      # discover that an empty database has none. The two demo sources this also creates are inert.
+      EVENTFLOW_SEED_DEMO: "true"
+
+volumes:
+  pg-data:
+    name: !reset null
+  redis-data:
+    name: !reset null
+  kafka-data:
+    name: !reset null

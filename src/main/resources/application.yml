@@ -1,0 +1,169 @@
+spring:
+  application:
+    name: eventflow
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5442}/${DB_NAME:eventflow}
+    username: ${DB_USERNAME:eventflow}
+    password: ${DB_PASSWORD:eventflow}
+    hikari:
+      # The ingest path holds a connection only for the length of the two inserts, and the
+      # relay holds one only for the claim/mark transactions. 12 is enough for the demo
+      # stack and keeps the pool from hiding a leak.
+      maximum-pool-size: ${DB_POOL_SIZE:12}
+      connection-timeout: 5000
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:19094}
+    producer:
+      # "Accepted" has to mean "durably on the broker", so the relay waits for acks=all.
+      acks: all
+      retries: 2147483647
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      properties:
+        enable.idempotence: true
+        max.in.flight.requests.per.connection: 5
+        delivery.timeout.ms: 30000
+        request.timeout.ms: 10000
+    consumer:
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      # A new consumer group starts from the beginning: on a fresh database the events that were
+      # accepted before the group existed still have to be routed.
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      max-poll-records: 50
+    listener:
+      # Committed per record, after the listener returned — and the listener returns only after
+      # the routing transaction committed. The offset can never run ahead of the decisions.
+      ack-mode: record
+
+server:
+  port: ${SERVER_PORT:8081}
+  shutdown: graceful
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,metrics
+  endpoint:
+    health:
+      show-details: always
+      probes:
+        enabled: true
+  metrics:
+    tags:
+      application: eventflow
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+
+eventflow:
+  topic: ${EVENTFLOW_TOPIC:eventflow.events.v1}
+  security:
+    # Master key for the stored webhook secrets. Empty means "dev key", logged loudly.
+    secret-key: ${EVENTFLOW_SECRET_KEY:}
+    # Separate key for bearer tokens. Empty falls back to secret-key with a distinct label.
+    jwt-secret: ${EVENTFLOW_JWT_SECRET:}
+    token-ttl: ${EVENTFLOW_TOKEN_TTL:12h}
+    # false is for a throwaway local run only; the startup log says when the API is open.
+    require-auth: ${EVENTFLOW_REQUIRE_AUTH:true}
+    # Accounts for the workbench. Configure a password-hash in a shared environment; the plain
+    # password form exists so a dev machine can be set up from one environment variable.
+    users:
+      - username: ${EVENTFLOW_ADMIN_USER:admin}
+        password: ${EVENTFLOW_ADMIN_PASSWORD:}
+        password-hash: ${EVENTFLOW_ADMIN_PASSWORD_HASH:}
+        role: ADMIN
+        workspace: ${EVENTFLOW_ADMIN_WORKSPACE:demo}
+      - username: ${EVENTFLOW_VIEWER_USER:viewer}
+        password: ${EVENTFLOW_VIEWER_PASSWORD:}
+        password-hash: ${EVENTFLOW_VIEWER_PASSWORD_HASH:}
+        role: VIEWER
+        workspace: ${EVENTFLOW_VIEWER_WORKSPACE:demo}
+  ingress:
+    # Accepting an event while the outbox is this far behind would only move the backlog
+    # into the request path, so ingest starts refusing with 503 instead.
+    max-pending-outbox: ${EVENTFLOW_MAX_PENDING_OUTBOX:2000}
+  outbox:
+    # The two scheduling knobs are environment-tunable because a benchmark has to change one of
+    # them at a time and record which; a value compiled into the file makes that an edit-and-rebuild.
+    relay-enabled: ${EVENTFLOW_RELAY_ENABLED:true}
+    poll-interval: ${EVENTFLOW_OUTBOX_POLL_INTERVAL:300ms}
+    batch-size: ${EVENTFLOW_OUTBOX_BATCH_SIZE:50}
+    lease-duration: 30s
+    # A publish attempt that outlives the lease would let a second relay publish the same
+    # record while the first is still waiting for the broker; both are legal (at-least-once),
+    # but the lease version makes sure only one of them can mark it published.
+    publish-timeout: 10s
+    max-attempts: 10
+    backoff-base: 500ms
+    backoff-max: 30s
+  routing:
+    consumer-enabled: ${EVENTFLOW_ROUTING_ENABLED:true}
+    # Two consumers per instance: enough to show the offset coordination, small enough that the
+    # 1.28 GiB container does not spend its budget on threads.
+    concurrency: ${EVENTFLOW_ROUTING_CONCURRENCY:2}
+  delivery:
+    worker-enabled: ${EVENTFLOW_DELIVERY_ENABLED:true}
+    poll-interval: ${EVENTFLOW_DELIVERY_POLL_INTERVAL:300ms}
+    batch-size: ${EVENTFLOW_DELIVERY_BATCH_SIZE:20}
+    lease-duration: 30s
+    # Automatic retries stop here even if attempts remain; a receiver that has been down for ten
+    # minutes is a receiver someone should look at, not one to keep hammering.
+    max-total-lifetime: 10m
+  outbound:
+    # The safe defaults. A local development receiver is reachable only by listing it, which is
+    # what makes "the test target is 127.0.0.1" a deliberate configuration rather than a hole.
+    allow-insecure-http: ${EVENTFLOW_OUTBOUND_ALLOW_HTTP:false}
+    follow-redirects: false
+    host-allowlist: ${EVENTFLOW_OUTBOUND_HOST_ALLOWLIST:}
+    # Turning this on changes what the allowlist means: it stops being a list of exceptions and
+    # becomes the whole list. A host that is not named is refused before DNS is consulted, and
+    # the scheme check still applies on top. This is the setting for a host that is supposed to
+    # talk to two containers and to nothing else - the alternative, an HTTP switch plus a normal
+    # address check, still admits any public host over plain HTTP.
+    internal-only: ${EVENTFLOW_OUTBOUND_INTERNAL_ONLY:false}
+    max-response-bytes: 65536
+    connect-timeout: 3s
+    read-timeout: 8s
+  demo:
+    # Both off. Seeding logs a freshly generated signing secret; that is a development
+    # convenience and should have to be asked for by name on a host someone else can reach.
+    seed: ${EVENTFLOW_SEED_DEMO:false}
+    log-secrets: ${EVENTFLOW_LOG_DEMO_SECRETS:false}
+  ai:
+    enabled: ${EVENTFLOW_AI_ENABLED:true}
+    # The worker can be off while the API still accepts requests; a diagnosis then waits in the
+    # queue, which is exactly what the acceptance tests want.
+    worker-enabled: ${EVENTFLOW_AI_WORKER_ENABLED:true}
+    # One at a time on the dev host: a diagnosis holds a model call, and two of those competing
+    # with the delivery worker is how a 1.28 GiB container starts swapping.
+    max-concurrency: ${EVENTFLOW_AI_MAX_CONCURRENCY:1}
+    poll-interval: 500ms
+    timeout: ${EVENTFLOW_AI_TIMEOUT:20s}
+    # A run still RUNNING after this long is treated as abandoned by a dead worker.
+    stale-after: 5m
+    max-tool-calls: 6
+    max-output-chars: 8000
+    # Millionths of a currency unit. The offline model reports zero cost; the ceiling exists so a
+    # paid provider cannot run away.
+    max-cost-micros: ${EVENTFLOW_AI_MAX_COST_MICROS:5000}
+    model-id: offline-rule-v1
+  mcp:
+    enabled: ${EVENTFLOW_MCP_ENABLED:true}
+    max-calls-per-minute: ${EVENTFLOW_MCP_MAX_CALLS_PER_MINUTE:120}
+    # The widest window a tool may query; a longer request is clamped and the effective value is
+    # echoed back to the caller.
+    max-window-hours: 168
+    # Event bodies are attacker-authored. The diagnosis prompt takes this much of one, wrapped in an
+    # untrusted block. Tool responses do not carry the body at all - they describe its shape.
+    max-payload-chars: ${EVENTFLOW_MCP_MAX_PAYLOAD_CHARS:2000}
+
+logging:
+  level:
+    com.eventflow: ${EVENTFLOW_LOG_LEVEL:INFO}
+    org.apache.kafka: WARN

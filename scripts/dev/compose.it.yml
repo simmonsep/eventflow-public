@@ -1,0 +1,41 @@
+# The isolation overlay for a verification run.
+#
+# The base file is the definition that also runs on the host, so it is not copied here. This
+# file only removes what must not be shared between the running instance and a verification
+# run: the container names, the volume names and the published port. Everything else - image,
+# limits, health checks, environment contract - is read from compose.yaml, so the stack cannot
+# drift between "what runs" and "what is verified".
+#
+#   docker compose -p eventflow-it-<run> --env-file <env> \
+#     -f compose.yaml -f scripts/dev/compose.it.yml <command>
+#
+# `!reset` removes a value the base file set; `!override` replaces a whole list instead of
+# appending to it. Both need Compose v2.24 or newer.
+
+services:
+  postgres:
+    container_name: !reset null
+  redis:
+    container_name: !reset null
+  kafka:
+    container_name: !reset null
+  app:
+    container_name: !reset null
+    # Appended, not replaced: the base file publishes 3180, which belongs to the running
+    # instance. A verification run gets its own port, and the running one is left alone.
+    ports: !override ["127.0.0.1:${EVENTFLOW_IT_PORT:-3181}:8080"]
+    environment:
+      # internal-only: the verification app may talk to the receiver this run starts and to
+      # nothing else. A host that is not on the list is refused before DNS is consulted, so
+      # the run cannot accidentally reach something outside the machine.
+      EVENTFLOW_OUTBOUND_INTERNAL_ONLY: "true"
+      EVENTFLOW_OUTBOUND_ALLOW_HTTP: "true"
+      EVENTFLOW_OUTBOUND_HOST_ALLOWLIST: "${EVENTFLOW_IT_ALLOWLIST:-it-receiver}"
+
+volumes:
+  pg-data:
+    name: !reset null
+  redis-data:
+    name: !reset null
+  kafka-data:
+    name: !reset null

@@ -1,0 +1,24 @@
+# The browser-test overlay.
+#
+# The base compose forwards the administrator's credentials but not the viewer's, so an isolated
+# workbench stack would start with only one account and the read-only paths of the test suite could
+# never be exercised. This overlay forwards the viewer credentials and keeps everything else as the
+# performance overlay left it: its own containers, its own network, its own volumes and a port bound
+# to loopback only.
+#
+#   docker compose -p eventflow-pw --env-file .pw-local/.env \
+#     -f compose.yaml -f scripts/dev/compose.perf.yml -f scripts/dev/compose.pw.yml \
+#     -p eventflow-pw up -d --wait --pull never postgres kafka redis app
+#
+# No credential value is in this file. They stay in the gitignored local env file.
+
+services:
+  app:
+    environment:
+      EVENTFLOW_ADMIN_USER: ${EVENTFLOW_ADMIN_USER:-admin}
+      EVENTFLOW_ADMIN_WORKSPACE: ${EVENTFLOW_ADMIN_WORKSPACE:-demo}
+      EVENTFLOW_VIEWER_USER: ${EVENTFLOW_VIEWER_USER:-viewer}
+      EVENTFLOW_VIEWER_PASSWORD: ${EVENTFLOW_VIEWER_PASSWORD:-}
+      EVENTFLOW_VIEWER_PASSWORD_HASH: ${EVENTFLOW_VIEWER_PASSWORD_HASH:-}
+      EVENTFLOW_VIEWER_WORKSPACE: ${EVENTFLOW_VIEWER_WORKSPACE:-demo}
+      EVENTFLOW_SEED_DEMO: "true"

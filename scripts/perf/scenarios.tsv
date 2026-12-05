@@ -1,0 +1,8 @@
+# Fixed load list for the low-volume baseline. Tab-separated, read by a run's load driver; keep the
+# column order. `-` in the targets column means no delivery is expected.
+# scenario	event_type	payload	rate	warmup_s	steady_s	deliveries_per_event	targets
+A	perf.nomatch	ci-150b.json	20	15	45	0	-
+B150	perf.healthy	ci-150b.json	20	30	60	1	perf-healthy
+B4K	perf.healthy4k	ci-4k.json	20	30	60	1	perf-healthy
+C	perf.mixed	ci-150b.json	5	30	60	2	perf-healthy,perf-slow
+D	perf.dedup	ci-150b.json	20	0	0	1	perf-healthy
